@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Wee Family in Singapore</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wee Christmas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14281f">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;background:#14281f}
+  body.ready{background:var(--bg,#f8f5ee)}
+  @media (prefers-color-scheme: dark){body.ready{background:var(--bg,#0f1512)}}
+  /* Keep content clear of the iPhone status bar when opened from the Home Screen */
+  .hero{padding-top:calc(92px + env(safe-area-inset-top,0px)) !important}
+  .lights{top:env(safe-area-inset-top,0px) !important}
+  .lights.l2{top:calc(6px + env(safe-area-inset-top,0px)) !important}
+  #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    background:linear-gradient(180deg,#14281f,#234536);color:#e6d7b5;font:italic 500 20px "Cormorant Garamond",Georgia,serif;z-index:50;
+    transition:opacity .5s ease}
+  #loader svg{width:34px;height:34px;fill:#cfb07a;animation:pulse 1.8s ease-in-out infinite}
+  #loader.gone{opacity:0;pointer-events:none}
+  #loader button{font:500 12px Inter,-apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fbf5e6;
+    background:transparent;border:1px solid #cfb07a;border-radius:999px;padding:9px 18px}
+  #loader small{font:400 13px/1.4 Inter,-apple-system,sans-serif;font-style:normal;color:#b9c9bd;max-width:280px;text-align:center}
+  @keyframes pulse{50%{transform:scale(.75) rotate(45deg);opacity:.6}}
+  @media (prefers-reduced-motion: reduce){#loader svg{animation:none}}
+</style>
+<style id="trip-css"></style>
+</head>
+<body>
+<div id="loader" role="status">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 8.2L22 12l-8.2 1.8L12 22l-1.8-8.2L2 12l8.2-1.8z"/></svg>
+  <span id="loader-text">Gathering the plans…</span>
+</div>
+<div id="app"></div>
+<script>
+// ▼▼▼ Paste your Apps Script Web app URL (ends in /exec) between the quotes ▼▼▼
+var DATA_URL = 'PASTE-YOUR-EXEC-URL-HERE';
+// ▲▲▲
+
+(function () {
+  var KEY = 'wee-trip-v1';
+  var loader = document.getElementById('loader');
+  var shownVersion = null;
+
+  function render(d) {
+    document.getElementById('trip-css').textContent = d.css;
+    document.getElementById('app').innerHTML = d.body;
+    document.documentElement.classList.add('js');
+    document.body.classList.add('ready');
+    try { (new Function(d.js))(); } catch (e) {}
+    shownVersion = d.v;
+    loader.classList.add('gone');
+  }
+
+  function showError(msg) {
+    if (shownVersion) return;                       // already showing a saved copy: stay quiet
+    loader.innerHTML = '<span>' + msg + '</span><small>Check your connection, then try again.</small>' +
+      '<button type="button" onclick="location.reload()">Try again</button>';
+  }
+
+  // 1. Show the last saved copy instantly (if this phone has opened the page before)
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && saved.body) render(saved);
+  } catch (e) {}
+
+  if (DATA_URL.indexOf('/exec') === -1) { showError('Almost there: the page link still needs adding.'); return; }
+
+  // 2. Fetch the latest plans; only redraw if something actually changed
+  function load(attempt) {
+    fetch(DATA_URL + '?format=json&t=' + Date.now())
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.body) throw new Error('empty');
+        if (d.v !== shownVersion) render(d);
+        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      })
+      .catch(function () {
+        if (attempt < 2) setTimeout(function () { load(attempt + 1); }, 1500 * (attempt + 1));
+        else showError('We couldn’t load the plans just now.');
+      });
+  }
+  load(0);
+
+  // 3. Refresh quietly when the page is reopened from the Home Screen
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') load(2);
+  });
+})();
+</script>
+</body>
+</html>
